@@ -1,0 +1,16 @@
+{
+  "brand_version": "1.0",
+  "revision": "v1.0.0-rollout.1",
+  "repository": "xzcode/ex-brand",
+  "commit": "7086bb1e6c74a72b023703cd52630376118e7777",
+  "product": "network-core-ex",
+  "native_sha256": "afe51766ddac62e193ec500b12d953b9aa6931bd548d61c0d46cc6aa3f0b07e8",
+  "quality": "approved source-derived raster exports; not native HD",
+  "files": {
+    "assets/ex-brand/icon.png": {
+      "sha256": "afe51766ddac62e193ec500b12d953b9aa6931bd548d61c0d46cc6aa3f0b07e8",
+      "source": "icons/network-core-ex/native.png"
+    }
+  },
+  "notes": "All product logos use the same locked artwork. Existing system status/notification glyphs are not product logos."
+}

@@ -1,5 +1,7 @@
 # Network Core EX
 
+<img src="assets/ex-brand/icon.png" width="80" height="80" alt="Network Core EX logo" />
+
 Shared networking engine for [Network EX](https://github.com/xzcode/network-ex) and [Battle EX](https://github.com/xzcode/battle-ex).
 
 **Status: NC-M1 first extraction slice / development only.** No production release, stable SDK, or game compatibility claim.
