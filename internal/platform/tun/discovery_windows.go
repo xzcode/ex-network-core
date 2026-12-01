@@ -45,6 +45,15 @@ func PreflightDiscovery(name string, local netip.Addr, rules []protocol.Discover
 	if e := ValidateDiscovery(local, rules); e != nil {
 		return e
 	}
+	return PreflightRoomNetwork(name, local)
+}
+
+// PreflightRoomNetwork checks every address in the dedicated room subnet,
+// not merely the current peer IPs. It does not enable discovery.
+func PreflightRoomNetwork(name string, local netip.Addr) error {
+	if !local.Is4() {
+		return errors.New("IPv4 connected room required")
+	}
 	return winOverlap(0, roomTargets(local))
 }
 func ConfigureDiscovery(name string, local netip.Addr, rules []protocol.DiscoveryRule) error {
@@ -54,17 +63,26 @@ func ConfigureDiscovery(name string, local netip.Addr, rules []protocol.Discover
 	if e := ValidateDiscovery(local, rules); e != nil {
 		return e
 	}
+	return ConfigureRoomNetwork(name, local)
+}
+
+// ConfigureRoomNetwork changes only the prefix of our already-owned address.
+// A connected subnet is an OS route, not a grant to arbitrary room members.
+func ConfigureRoomNetwork(name string, local netip.Addr) error {
+	if !local.Is4() {
+		return errors.New("IPv4 connected room required")
+	}
 	winOwned.Lock()
 	owned, ok := winOwned.m[name]
 	winOwned.Unlock()
 	if !ok || owned.address != local.String() {
-		return errors.New("discovery interface not owned by engine")
+		return errors.New("room interface not owned by engine")
 	}
 	if e := winOverlap(owned.index, roomTargets(local)); e != nil {
 		return e
 	}
-	// A /24 address tells the Windows IP stack which directed broadcast is
-	// local. Its connected route covers ONLY this dedicated room subnet. The
+	// A /24 address gives Windows an on-link route for this dedicated
+	// room subnet. The
 	// existing WireGuard/guard peers still enforce exact /32 authorization.
 	_, e := ps("Set-NetIPAddress -InterfaceIndex " + strconv.Itoa(owned.index) + " -IPAddress '" + local.String() + "' -PrefixLength 24 -AddressFamily IPv4 -PolicyStore ActiveStore")
 	return e

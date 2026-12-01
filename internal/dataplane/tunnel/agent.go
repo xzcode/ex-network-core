@@ -43,20 +43,22 @@ type External struct {
 	Protect  protect.Protector
 }
 type Config struct {
-	External        *External                `json:"-"`
-	Ethernet        bool                     `json:"-"`
-	Discovery       protocol.DiscoveryPolicy `json:"-"`
-	NetworkCIDR     string                   `json:"-"`
-	ManagedExit     bool                     `json:"-"`
-	Exports         []string                 `json:"exports,omitempty"`
-	ProtectHosts    []string                 `json:"protect_hosts,omitempty"`
-	Interface       string                   `json:"interface"`
-	IP              string                   `json:"ip"`
-	ListenPort      uint16                   `json:"listen_port"`
-	WGKeyFile       string                   `json:"wg_key_file"`
-	IdentityKeyFile string                   `json:"identity_key_file"`
-	StatusFile      string                   `json:"status_file"`
-	Peers           []Peer                   `json:"peers"`
+	External    *External                `json:"-"`
+	Ethernet    bool                     `json:"-"`
+	Discovery   protocol.DiscoveryPolicy `json:"-"`
+	NetworkCIDR string                   `json:"-"`
+	// WindowsRoomCIDR is a trusted, unicast-only room /24. Never accept it from JSON.
+	WindowsRoomCIDR string   `json:"-"`
+	ManagedExit     bool     `json:"-"`
+	Exports         []string `json:"exports,omitempty"`
+	ProtectHosts    []string `json:"protect_hosts,omitempty"`
+	Interface       string   `json:"interface"`
+	IP              string   `json:"ip"`
+	ListenPort      uint16   `json:"listen_port"`
+	WGKeyFile       string   `json:"wg_key_file"`
+	IdentityKeyFile string   `json:"identity_key_file"`
+	StatusFile      string   `json:"status_file"`
+	Peers           []Peer   `json:"peers"`
 }
 type Peer struct {
 	Discovery      bool                    `json:"-"`
@@ -377,7 +379,52 @@ func checkExternal(c Config) error {
 	}
 	return nil
 }
+
+// roomPrefix validates the connected subnet independently of the OS so
+// the policy can be tested without a privileged adapter. Exact peer /32
+// AllowedIPs and guard scopes are unchanged by this route-only option.
+func roomPrefix(c Config) (netip.Prefix, error) {
+	if c.WindowsRoomCIDR == "" {
+		return netip.Prefix{}, nil
+	}
+	if c.External != nil || c.Ethernet || c.ManagedExit || len(c.Exports) != 0 ||
+		len(c.Discovery.Rules) != 0 || c.NetworkCIDR != "" {
+		return netip.Prefix{}, errors.New("connected room requires native unicast-only networking")
+	}
+	local, err := overlay(c.IP)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	prefix := netip.PrefixFrom(local, 24).Masked()
+	host := func(a netip.Addr) bool {
+		return a.Is4() && prefix.Contains(a) && a.As4()[3] != 0 && a.As4()[3] != 255
+	}
+	if c.WindowsRoomCIDR != prefix.String() || !host(local) {
+		return netip.Prefix{}, errors.New("connected room requires the local private /24 and usable host address")
+	}
+	for _, peer := range c.Peers {
+		a, err := overlay(peer.IP)
+		if err != nil || !host(a) || a == local || peer.Discovery ||
+			len(peer.Subnets)+len(peer.ExitTargets)+len(peer.ExitServed) != 0 {
+			return netip.Prefix{}, errors.New("connected room peer must be a distinct authorized unicast host in the same /24")
+		}
+		if peer.Direct != "" {
+			endpoint, err := netip.ParseAddrPort(peer.Direct)
+			if err != nil || prefix.Contains(endpoint.Addr().Unmap()) {
+				return netip.Prefix{}, errors.New("connected room overlaps physical peer endpoint")
+			}
+		}
+	}
+	return prefix, nil
+}
+
 func Check(c Config) error {
+	if _, e := roomPrefix(c); e != nil {
+		return e
+	}
+	if c.WindowsRoomCIDR != "" && runtime.GOOS != "windows" {
+		return errors.New("connected Windows room requires Windows")
+	}
 	if e := checkExternal(c); e != nil {
 		return e
 	}
@@ -474,7 +521,7 @@ func RunWithUpdates(ctx context.Context, c Config, updates <-chan PathUpdate) er
 	if c.External == nil && runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
 		return errors.New("unsupported platform")
 	}
-	if len(c.Discovery.Rules) > 0 {
+	if len(c.Discovery.Rules) > 0 || c.WindowsRoomCIDR != "" {
 		if e := Check(c); e != nil {
 			return e
 		}
@@ -550,6 +597,11 @@ func RunWithUpdates(ctx context.Context, c Config, updates <-chan PathUpdate) er
 			}
 			t, e = platform.CreateEthernet(c.Interface)
 		} else {
+			if c.WindowsRoomCIDR != "" {
+				if e = platform.PreflightRoomNetwork(c.Interface, ip); e != nil {
+					return e
+				}
+			}
 			if e = platform.PreflightDiscovery(c.Interface, ip, c.Discovery.Rules); e != nil {
 				return e
 			}
@@ -618,6 +670,11 @@ func RunWithUpdates(ctx context.Context, c Config, updates <-chan PathUpdate) er
 				return e
 			}
 			if e = platform.ConfigureSubnets(name, remote); e != nil {
+				return e
+			}
+		}
+		if c.WindowsRoomCIDR != "" {
+			if e = platform.ConfigureRoomNetwork(name, ip); e != nil {
 				return e
 			}
 		}
@@ -811,6 +868,13 @@ func RunWithUpdates(ctx context.Context, c Config, updates <-chan PathUpdate) er
 }
 
 func ethernetExclusions(c Config, remote []netip.Prefix) []netip.Prefix {
+	// The connected room is also excluded from ICE candidate gathering
+	// and underlay route capture, including after transport refresh.
+	if c.WindowsRoomCIDR != "" {
+		if p, e := roomPrefix(c); e == nil && p.IsValid() {
+			return append(append([]netip.Prefix(nil), remote...), p)
+		}
+	}
 	if c.Ethernet || len(c.Discovery.Rules) > 0 {
 		if p, e := netip.ParsePrefix(c.NetworkCIDR); e == nil {
 			return append(append([]netip.Prefix(nil), remote...), p)
