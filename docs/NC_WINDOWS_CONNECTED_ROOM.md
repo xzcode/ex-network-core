@@ -1,7 +1,7 @@
 # Windows connected unicast room candidate
 
 Based on 752e549feb94afa17755a65daf09cc89bd9235cb (NC-M4).
-Battle EX G3's two native Windows peers successfully bound their
+EX Battle G3's two native Windows peers successfully bound their
 addresses but timed out on TCP in a custom unicast room using a /32
 address plus exact host routes. The previously verified Warcraft III
 discovery profile used a connected /24. This is a plausible OS route

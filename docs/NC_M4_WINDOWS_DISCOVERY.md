@@ -23,7 +23,7 @@ commands scoped to the owned interface, with a bounded PowerShell execution
 time and partial-setup cleanup record. A canceled setup does not bring up
 WireGuard.
 
-Evidence: Go unit tests/vet and Windows amd64 cross-build; Battle EX isolated
+Evidence: Go unit tests/vet and Windows amd64 cross-build; EX Battle isolated
 Linux integration exercised real UDP directed broadcast on allowlisted
 port 6112 across both ICE direct and WSS fallback, blocked another port and
 a separate room, and completed relay migration, lease refresh with an

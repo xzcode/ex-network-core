@@ -1,6 +1,6 @@
 # NC-M1 extraction: first slice (2026-11-27)
 
-Upstream baseline: [792cb70](https://github.com/xzcode/network-ex/commit/792cb70f54fd2c687080a55d36457dfb01320e57). This is a development import, not the stable network SDK.
+Upstream baseline: [792cb70](https://github.com/xzcode/ex-network/commit/792cb70f54fd2c687080a55d36457dfb01320e57). This is a development import, not the stable network SDK.
 
 | Upstream location | Core location | Scope |
 |---|---|---|
@@ -13,4 +13,4 @@ Verification commands from repository root: `go test -count=1 ./...`, `go vet ./
 
 Remaining NC-M1: separate product-managed types from reusable peer snapshots; extract guard and L2 codec, virtual interfaces, WireGuard transport, authenticated relay and ICE path manager; adapt imports and preserve existing tests. Coordinate dependency selection with the upstream security candidate. Do not treat its unresolved dual-NAT results as passed. Windows adapter, real-game sessions and room isolation still require acceptance.
 
-No modifications to Network EX or Battle EX's runtime. No release, deployment, new project license, or production security claim.
+No modifications to EX Network or EX Battle's runtime. No release, deployment, new project license, or production security claim.
