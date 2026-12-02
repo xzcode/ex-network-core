@@ -1,6 +1,6 @@
 # NC-M1 data-plane extraction (2026-11-27)
 
-Development branch only. Source: Network EX security candidate 6893c401d137696840a6fb198918eaf29ba5f128; the previous standard-library protocol and discovery import is retained. Changes are namespace relocation, relay statistics types, public SDK wrappers, standalone CLI extraction, and the integration script's executable names. Product account, management, enrollment, daemon, node registration and UI remain product-owned. Wire protocol/signature labels remain unchanged for compatibility; do not share issuer keys between products.
+Development branch only. Source: EX Network security candidate 6893c401d137696840a6fb198918eaf29ba5f128; the previous standard-library protocol and discovery import is retained. Changes are namespace relocation, relay statistics types, public SDK wrappers, standalone CLI extraction, and the integration script's executable names. Product account, management, enrollment, daemon, node registration and UI remain product-owned. Wire protocol/signature labels remain unchanged for compatibility; do not share issuer keys between products.
 
 ## Interfaces
 
